@@ -25,7 +25,7 @@ BLACK_NUMBERS = {
 
 class Economy(commands.Cog, name="Economia"):
     """Comandos relacionados à economia"""
-
+ 
     def __init__(self, bot):
         self.bot = bot
         self.roullete = {}

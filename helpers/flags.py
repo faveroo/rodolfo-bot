@@ -170,7 +170,7 @@ FLAGS = {
     "suazilandia": "https://flagcdn.com/w320/sz.png",
     "sudao": "https://flagcdn.com/w320/sd.png",
     "sudao do sul": "https://flagcdn.com/w320/ss.png",
-    "uecia": "https://flagcdn.com/w320/se.png",
+    "suecia": "https://flagcdn.com/w320/se.png",
     "suica": "https://flagcdn.com/w320/ch.png",
     "suriname": "https://flagcdn.com/w320/sr.png",
     "tailandia": "https://flagcdn.com/w320/th.png",

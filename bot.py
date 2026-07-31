@@ -1,6 +1,7 @@
 import discord
 import os
 import asyncio
+import logging
 from discord.utils import utcnow, snowflake_time
 import time
 from custom.CustomHelp import CustomHelp
@@ -9,6 +10,9 @@ from handlers.global_errors import setup_global_error_handler
 from discord.ext import commands
 from discord import app_commands
 from dotenv import load_dotenv
+
+logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(name)s: %(message)s')
+logger = logging.getLogger("bot")
 
 # Carrega variáveis de ambiente
 load_dotenv()
@@ -33,14 +37,24 @@ COGS = [
 ]
 
 intents = discord.Intents.default()
-intents.message_content = True
 intents.guilds = True
-intents.members = True
-intents.presences = True
-intents.reactions = True  
+intents.reactions = True
 intents.messages = True
 intents.bans = True
 intents.guild_messages = True
+
+# Intents privilegiados: precisam estar habilitados no portal do Discord.
+# Mantemos isso desativado por padrão para evitar o erro 4017.
+enable_privileged_intents = os.getenv("ENABLE_PRIVILEGED_INTENTS", "false").lower() in {"1", "true", "yes"}
+if enable_privileged_intents:
+    intents.message_content = True
+    intents.members = True
+    intents.presences = True
+
+if enable_privileged_intents:
+    print("⚠️ Intents privilegiados habilitados manualmente.")
+else:
+    print("ℹ️ Intents privilegiados desativados por padrão para evitar o erro 4017.")
 
 help_cmd = CustomHelp()
 help_cmd.aliases = ['ajuda']
@@ -87,6 +101,26 @@ async def on_ready():
         print(f"✅ {len(synced)} comando(s) slash sincronizados")
     except Exception as e:
         print(f"❌ Erro ao sincronizar slash commands: {e}")
+
+
+@bot.event
+async def on_voice_state_update(member, before, after):
+    if member.id != bot.user.id:
+        return
+
+    before_channel = before.channel.name if before.channel else None
+    after_channel = after.channel.name if after.channel else None
+    logger.info("Estado de voz do bot alterado: %s -> %s", before_channel, after_channel)
+
+
+@bot.event
+async def on_disconnect():
+    logger.warning("Bot desconectado do gateway do Discord.")
+
+
+@bot.event
+async def on_error(event_method, *args, **kwargs):
+    logger.exception("Erro não tratado no evento %s", event_method)
 
     # Sincroniza slash commands
 # ------------------------------------------------

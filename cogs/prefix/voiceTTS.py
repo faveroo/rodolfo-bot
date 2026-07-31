@@ -4,6 +4,7 @@ from discord.ext import commands
 from embed import error, success, default, info
 import asyncio
 from helpers.tts import TTSQueue
+from helpers.voice_utils import ensure_voice_connection
 
 class VoiceTTS(commands.Cog):
     def __init__(self, bot):
@@ -26,7 +27,16 @@ class VoiceTTS(commands.Cog):
                 description="Já estou em uma call neste servidor."
             ))
 
-        vc = await channel.connect()
+        try:
+            await ensure_voice_connection(self.bot, channel)
+            print("Conectado")
+        except Exception as e:
+            logger = getattr(self.bot, "logger", None)
+            if logger:
+                logger.exception("Falha ao conectar no canal TTS %s", channel.name)
+            else:
+                print(e)
+
         await ctx.send(embed=success.SuccessEmbed.create(
             title="✅ Conectado com sucesso!",
             description=f"🔗 Conectado com sucesso na call: **{channel.name}**"

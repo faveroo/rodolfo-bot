@@ -4,8 +4,11 @@ import os
 import uuid
 import discord
 from pathlib import Path
-import edge_tts
 import aiofiles
+import logging
+from gtts import gTTS
+
+logger = logging.getLogger("tts")
 
 TMP_DIR = Path("tmp_tts")
 TMP_DIR.mkdir(exist_ok=True)
@@ -35,8 +38,12 @@ class TTSQueue:
         mp3_path = TMP_DIR / mp3_name
         opus_path = TMP_DIR / opus_name
 
-        await self._generate_edge_tts(text, voice, mp3_path)
-        await self._convert_to_opus(mp3_path, opus_path)
+        try:
+            await self._generate_edge_tts(text, voice, mp3_path)
+            await self._convert_to_opus(mp3_path, opus_path)
+        except Exception as exc:
+            logger.exception("Falha ao gerar TTS para texto: %s", text)
+            raise RuntimeError("Não foi possível gerar o áudio TTS no momento. O serviço da Microsoft respondeu com erro.") from exc
         
         try:
             os.remove(mp3_path)
@@ -51,8 +58,13 @@ class TTSQueue:
         Usa edge-tts para gerar OGG.
         communicate.save() já escreve o arquivo sozinho.
         """
-        communicate = edge_tts.Communicate(text, voice)
-        await communicate.save(str(out_path))
+        try:
+            tts = gTTS(text=text, lang="pt", slow=False)
+            await asyncio.to_thread(tts.save, str(out_path))
+        except Exception as exc:
+            if out_path.exists():
+                out_path.unlink(missing_ok=True)
+            raise exc
 
     async def _convert_to_opus(self, mp3_path: Path, opus_path: Path):
         """

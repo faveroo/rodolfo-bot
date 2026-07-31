@@ -4,6 +4,7 @@ import asyncio
 from embed import error, default, success, info
 from discord import PCMVolumeTransformer
 from discord.ext import commands
+from helpers.voice_utils import ensure_voice_connection
 
 
 class Music(commands.Cog, name="Músicas"):
@@ -77,7 +78,13 @@ class Music(commands.Cog, name="Músicas"):
         vc_client = ctx.guild.voice_client
 
         if vc_client is None:
-            vc_client = await vc.connect()
+            try:
+                vc_client = await ensure_voice_connection(self.bot, vc)
+            except Exception as e:
+                return await ctx.send(embed=error.ErrorEmbed.create(
+                    title="❌ Erro",
+                    description=f"Não foi possível entrar na call: {e}"
+                ))
         elif vc != vc_client.channel:
             await vc_client.move_to(vc)
 
