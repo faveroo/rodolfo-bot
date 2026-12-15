@@ -63,33 +63,6 @@ class Economy(commands.Cog, name="Economia"):
     #     self.roullete.pop(guild_id, None)
 
     
-    @commands.command(name="balance", help="Ver seu saldo atual 💰", aliases=["saldo", "money"])
-    async def balance(self, ctx, user: str = None):     
-        if user:
-            try:
-                member = await commands.MemberConverter().convert(ctx, user)
-            except commands.MemberNotFound:
-                return await EconomyError.NotFoundUser(ctx)
-        else:
-            member = ctx.author    
-        saldo = await get_currency(member)
-            
-
-        if member:  # consultando de outra pessoa
-            embed = discord.Embed(
-                title=f"Saldo de {member.display_name}",
-                description=f"💰 {member.mention} tem **{saldo}** moedas.",
-                color=discord.Color.green()
-            )
-        else:  # consultando o próprio saldo
-            embed = discord.Embed(
-                title="Seu saldo 💰",
-                description=f"Você tem **{saldo}** moedas.",
-                color=discord.Color.green()
-            )
-
-        await ctx.send(embed=embed)
-
     @commands.command(name="give", help="Dar moedas para outro usuário", aliases=["dar", "transfer"])
     async def give(self, ctx, member: discord.Member = None, amount: int = 0):
         if not member:

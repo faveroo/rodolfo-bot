@@ -8,3 +8,8 @@ helpers/test.py
 tmp_tts/
 /bin/ffmpeg/*.exe
 */__pycache__/
+__pycache__/
+*.py[cod]
+.venv/
+.env.*
+!.env.example
