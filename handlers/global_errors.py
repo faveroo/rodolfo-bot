@@ -1,44 +1,48 @@
-from discord.ext import commands
-from embed.error import ErrorEmbed
-import discord
+import logging
 
-async def setup_global_error_handler(bot):
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+log = logging.getLogger(__name__)
+
+
+def install_error_handlers(bot: commands.Bot):
     @bot.event
     async def on_command_error(ctx, error):
-        
-        if isinstance(error, commands.CheckFailure):
+        if ctx.command and ctx.command.has_error_handler():
             return
-
-        traducao = {
-            "Manage Messages": "Gerenciar mensagens",
-            "Ban Members": "Banir membros",
-            "Kick Members": "Expulsar membros",
-            "Moderate Members": "Moderar membros",
-            "Manage Guild": "Gerenciar Guilda/Servidor",
-        }
-
-        if hasattr(ctx.command, 'on_error'):
+        if ctx.cog and ctx.cog.has_error_handler():
             return
-        
-        if ctx.cog:
-            if ctx.cog._get_overridden_method(ctx.cog.cog_command_error) is not None:
-                return
         if isinstance(error, commands.MissingPermissions):
-            permissoes = [perm.replace('_', ' ').title() for perm in error.missing_permissions]
-            lista = ', '.join(traducao.get(p, p) for p in permissoes)
-            await ctx.send(f"🚫 Você precisa das permissões: **{lista}** para usar este comando.")
-        elif isinstance(error, commands.MissingRequiredArgument):
-            embed = ErrorEmbed.create(
-                title="❌ Argumento faltando",
-                description=f"Verifique os argumentos com `{ctx.prefix}help {ctx.command}`.",
-            )
-            await ctx.send(embed=embed)
+            message = "🚫 Você não tem as permissões exigidas por este comando."
+        elif isinstance(error, commands.BotMissingPermissions):
+            message = "🚫 Estou sem uma permissão necessária neste canal."
+        elif isinstance(error, commands.CommandOnCooldown):
+            message = f"⏳ Aguarde {error.retry_after:.1f}s antes de tentar novamente."
+        elif isinstance(error, (commands.MissingRequiredArgument, commands.UserInputError)):
+            message = f"Argumentos inválidos. Consulte `!ajuda {ctx.command}`."
+        elif isinstance(error, commands.NoPrivateMessage):
+            message = "Este comando só pode ser usado em um servidor."
         elif isinstance(error, commands.CommandNotFound):
-            embed = ErrorEmbed.create(
-                title="Comando não encontrado",
-                description=f"Verifique os comandos com `{ctx.prefix}help`.",
-            )
-            await ctx.send(embed=embed) 
+            return
+        elif isinstance(error, commands.CheckFailure):
+            return
         else:
-            await ctx.send(f"❌ Ocorreu um erro inesperado: `{error}`")
-            raise error
+            log.warning("Falha no comando %s (%s)", ctx.command, type(error).__name__)
+            message = "Não consegui executar o comando agora. Tente novamente mais tarde."
+        await ctx.send(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())
+
+    @bot.tree.error
+    async def on_app_command_error(interaction, error):
+        if isinstance(error, app_commands.CommandOnCooldown):
+            message = f"⏳ Aguarde {error.retry_after:.1f}s antes de tentar novamente."
+        elif isinstance(error, app_commands.CheckFailure):
+            if interaction.response.is_done():
+                return
+            message = "Você não pode usar este comando neste contexto."
+        else:
+            log.warning("Falha no comando slash (%s).", type(error).__name__)
+            message = "Não consegui executar o comando agora. Tente novamente mais tarde."
+        send = interaction.followup.send if interaction.response.is_done() else interaction.response.send_message
+        await send(message, ephemeral=True, allowed_mentions=discord.AllowedMentions.none())

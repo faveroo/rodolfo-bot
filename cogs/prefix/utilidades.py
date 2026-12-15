@@ -31,7 +31,12 @@ class Utilidades(commands.Cog, name="Utilidades"):
         print(f"✅ Cog Utilidades inicializado com os comandos: {[c.name for c in self.get_commands()]}")
 
     async def cog_load(self):
-        asyncio.create_task(self._load_pending())
+        self._ready_task = asyncio.create_task(self._load_pending())
+
+    def cog_unload(self):
+        self._ready_task.cancel()
+        for task in self._tasks.values():
+            task.cancel()
 
     async def _load_pending(self):
         await self.bot.wait_until_ready()
@@ -291,7 +296,12 @@ class Utilidades(commands.Cog, name="Utilidades"):
 
     @commands.command(name="dictionary", help="Mostra o significado de uma palavra", aliases=["dicionario", "search", "dicio"])
     async def dictionary(self, ctx, *, palavra: str):
-        import google.generativeai as genai
+        if not os.getenv("GEMINI_API_KEY"):
+            return await ctx.send("O dicionário de IA ainda não foi configurado.")
+        try:
+            import google.generativeai as genai
+        except ImportError:
+            return await ctx.send("O complemento de IA não está instalado.")
 
         genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
         model = genai.GenerativeModel("gemini-2.5-flash")
@@ -363,59 +373,6 @@ class Utilidades(commands.Cog, name="Utilidades"):
             )
             return await ctx.send(embed=embed)
 
-    @commands.command(name="temperatura", help="Mostra a temperatura de um local em ºC", aliases=["temp", "temperature", "openWeather"])
-    async def temperatura(self, ctx, *, local: str = None):
-        if not local:
-            local = await get_localizacao(ctx.author)
-            if not local:
-                return await ctx.send("Use `!local set <local>` para definir seu local ou especifique ao executar o comando")
-        load_dotenv()
-        weather = os.getenv("WEATHER_KEY")
-        geo_url = f"http://api.openweathermap.org/geo/1.0/direct?q={quote(local)}&limit={1}&appid={weather}"
-
-        async with httpx.AsyncClient() as client:
-            try:
-                resp = await client.get(geo_url)
-                resp.raise_for_status()
-                geo_data = resp.json()
-            except httpx.HTTPStatusError:
-                return await GeneralError.WordNotFound(ctx, "local")
-            except Exception as e:
-                return await GeneralError.ApiError(ctx)
-            
-            if not geo_data:
-                return await GeneralError.WordNotFound(ctx, "local")
-        
-            lat = geo_data[0]['lat']
-            lon = geo_data[0]['lon']
-            
-            weather_url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&appid={weather}&units=metric&lang=pt"
-            
-            try:
-                weather_resp = await client.get(weather_url)
-                weather_resp.raise_for_status()
-                weather_data = weather_resp.json()
-            except Exception as e:
-                return await GeneralError.ApiError(ctx)
-
-        cidade_nome = weather_data["name"]
-        pais = weather_data["sys"]["country"]
-        temp = weather_data["main"]["temp"]
-        descricao = weather_data["weather"][0]["description"].capitalize()
-        icon_code = weather_data["weather"][0]["icon"]
-        icon_url = f"http://openweathermap.org/img/wn/{icon_code}@2x.png"
-        humidade = weather_data["main"]["humidity"]
-
-        embed = discord.Embed(
-            title=f"🌡 Clima em {cidade_nome}, {pais}",
-            description=descricao,
-            color=discord.Color.from_rgb(25, 89, 132)
-        )
-        embed.add_field(name="🌡 Temperatura", value=f"{temp}°C", inline=True)
-        embed.add_field(name="💧 Humidade", value=f"{humidade}%", inline=True)
-        embed.set_thumbnail(url=icon_url)
-        await ctx.send(embed=embed)
-
     @commands.command(name="cotacao", help="Pega a cotação atual do dolar em relação ao real")
     async def cotacao(self, ctx, *, moeda: str = None):
         if moeda and len(moeda.split()) > 1:
@@ -455,9 +412,9 @@ class Utilidades(commands.Cog, name="Utilidades"):
             embed = default.DefaultEmbed.create(
                 title=f"💱 Cotação {moeda}/BRL",
             )
-            embed.add_field(name="💰 Valor atual", value=f"R$ {info['bid'].replace(".", ",")}")
-            embed.add_field(name="📈 Alta", value=f"R$ {info['high'].replace(".", ",")}")
-            embed.add_field(name="📉 Baixa", value=f"R$ {info['low'].replace(".", ",")}")
+            embed.add_field(name="💰 Valor atual", value="R$ {}".format(info["bid"].replace(".", ",")))
+            embed.add_field(name="📈 Alta", value="R$ {}".format(info["high"].replace(".", ",")))
+            embed.add_field(name="📉 Baixa", value="R$ {}".format(info["low"].replace(".", ",")))
             embed.set_footer(text="Dados por AwesomeAPI")
             embeds.append(embed)
             
@@ -562,22 +519,6 @@ class Utilidades(commands.Cog, name="Utilidades"):
         await ctx.send(embed=default.DefaultEmbed.create(
             title="🗑️ Lembrete removido."
         ))
-
-    @commands.command(name="calculator", help="Calcula uma expressão matemática, ex: !calc 2+2", aliases=["calc"])
-    async def calculator(self, ctx, *, expression: str):
-        try:
-            result = eval(expression)
-        except Exception as e:
-            return await ctx.send(embed=error.ErrorEmbed.create(
-                title="❌ Erro",
-                description=f"Erro ao calcular a expressão"
-            ))
-        
-        await ctx.send(embed=default.DefaultEmbed.create(
-            title="🧮 Calculadora",
-            description=f"**Expressão:** {expression}\n**Resultado:** {result}"
-        ))
-    
 
 async def setup(bot):
     print(f"⚙️ Configurando cog Utilidades...")
